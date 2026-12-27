@@ -16,7 +16,8 @@ import {
 } from "@react-email/components";
 import { BigNumberValue, CustomerDTO, OrderDTO } from "@medusajs/types";
 import * as React from "react";
-import { ViewOrderButton, ActivateAccountBlock } from "./_shared"
+import { ViewOrderButton, ActivateAccountBlock, PayOnOrderPageBlock } from "./_shared"
+import { isConfigured as isBtcpayEnabled } from "../../../utils/btcpay-client"
 
 type OrderPlacedEmailProps = {
   order: OrderDTO & { customer: CustomerDTO };
@@ -198,6 +199,8 @@ function OrderPlacedEmailComponent({
   const isCard = paymentProviderID.includes("card-manual") || meta === "CARD";
 
   const btcAmount = order.metadata?.amount_btc != null ? String(order.metadata.amount_btc) : null;
+  // BTCPay: link to the order page instead of the static address
+  const useBtcpay = (isCashApp || isCrypto) && isBtcpayEnabled();
 
   const formatter = new Intl.NumberFormat([], {
     style: "currency",
@@ -257,14 +260,26 @@ function OrderPlacedEmailComponent({
 
             {/* Payment Instructions */}
             <Section style={{ background: "#111111", padding: "16px 14px 4px", borderLeft: "1px solid #1f1f1f", borderRight: "1px solid #1f1f1f" }}>
-              {isCashApp && <CashAppInstructions order={order} formatPrice={formatPrice} btcAmount={btcAmount} />}
-              {isCrypto && <CryptoInstructions order={order} formatPrice={formatPrice} btcAmount={btcAmount} />}
+              {useBtcpay ? (
+                <Section style={{ marginBottom: 24 }}>
+                  <PayOnOrderPageBlock
+                    token={orderViewToken}
+                    amount={formatPrice(order.total)}
+                    method={isCashApp ? "cash-app" : "crypto"}
+                  />
+                </Section>
+              ) : (
+                <>
+                  {isCashApp && <CashAppInstructions order={order} formatPrice={formatPrice} btcAmount={btcAmount} />}
+                  {isCrypto && <CryptoInstructions order={order} formatPrice={formatPrice} btcAmount={btcAmount} />}
+                </>
+              )}
               {isPayPal && <PayPalInstructions order={order} formatPrice={formatPrice} btcAmount={btcAmount} />}
               {isCard && <CardInstructions order={order} />}
               {!isCashApp && !isCrypto && !isPayPal && !isCard && <GenericPaymentInstructions />}
 
-              {/* Screenshot request — all methods */}
-              <PaymentConfirmationSection />
+              {/* Screenshot request — not needed when BTCPay confirms automatically */}
+              {!useBtcpay && <PaymentConfirmationSection />}
             </Section>
 
             <Hr style={{ borderColor: "#1f1f1f", margin: 0 }} />

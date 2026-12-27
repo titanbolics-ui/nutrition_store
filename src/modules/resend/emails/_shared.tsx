@@ -72,3 +72,53 @@ export function ActivateAccountBlock({ token }: { token: string }) {
     </Section>
   )
 }
+
+// Crypto / Cash App with BTCPay on: no address in the email — the order page opens
+// a personal invoice (unique address, exact BTC amount, 60-min rate lock) when
+// the customer gets there, so nothing in the email can go stale.
+export function PayOnOrderPageBlock({
+  token,
+  amount,
+  method,
+}: {
+  token: string
+  amount: string
+  method: "cash-app" | "crypto"
+}) {
+  const href = `${STORE_URL}/orders/${token}`
+  return (
+    <Section style={{ background: "#0d1700", border: "1px solid #b8ff2b33", borderRadius: 10, padding: "18px 18px", marginBottom: 0 }}>
+      <Text style={{ color: "#ffffff", fontSize: 17, fontWeight: 700, margin: "0 0 4px" }}>
+        ₿ Complete your payment — {amount}
+      </Text>
+      <Text style={{ color: "#9ca3af", fontSize: 13, margin: "0 0 4px", lineHeight: 1.6 }}>
+        {method === "cash-app" ? "Pay with Bitcoin from Cash App." : "Pay with Bitcoin from any wallet."}
+      </Text>
+      <Section style={{ textAlign: "center", margin: "16px 0" }}>
+        <Link
+          href={href}
+          style={{
+            background: "#b8ff2b",
+            color: "#000000",
+            textDecoration: "none",
+            display: "inline-block",
+            padding: "14px 36px",
+            borderRadius: 8,
+            fontWeight: 700,
+            fontSize: 15,
+          }}
+        >
+          Pay now →
+        </Link>
+      </Section>
+      <Text style={{ color: "#d1d5db", fontSize: 12, margin: 0, lineHeight: 1.6 }}>
+        Your personal Bitcoin address and the exact BTC amount are on your order page.
+        The price is locked for 60 minutes after you open it, and the order is confirmed
+        automatically once the payment arrives — no screenshot needed.
+      </Text>
+      <Text style={{ color: "#374151", fontSize: 11, margin: "8px 0 0", wordBreak: "break-all" }}>
+        Or copy: {href}
+      </Text>
+    </Section>
+  )
+}

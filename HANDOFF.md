@@ -449,3 +449,10 @@ On-chain only — no Lightning yet. API names verified against the live `/swagge
 **Tests:** `btcpay.unit.spec.ts` (31). Unit suite 152/152. Dev smoke: routes respond; invoice
 creation returns 502 until the BTCPay node finishes syncing (expected). Full E2E pending sync.
 **Next:** Stage 2 — storefront invoice block.
+
+**Emails (Stage 2):** with BTCPay on, `order-placed` (Crypto / Cash App) and `payment-notification`
+show a "Pay now →" block (`PayOnOrderPageBlock` in `emails/_shared.tsx`) linking to the token order
+page instead of the static address — the invoice (address, BTC amount, 60-min lock) is created
+when the customer opens it. The "send payment proof" request is hidden for these orders. BTCPay
+off → unchanged static instructions. `order-edit-confirmed` never rendered the address (its
+`PaymentInstructionsBlock` is unused) — untouched.
