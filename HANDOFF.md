@@ -419,3 +419,40 @@ NO shipping option: `{ name: "PayPal fee (5%)", amount, data/metadata: { payment
 **Known limits:** admin order "Shipping" total includes the fee; order edits don't recompute it.
 
 **Tests:** `payment-surcharge.unit.spec.ts` (20). Unit suite 121/121. Dev E2E: order #1495.
+
+## BTCPay auto-confirmation (Stage 1 — backend) — DONE (2026-12-27)
+**What:** Crypto / Cash App orders get a per-order BTCPay invoice (unique address, locked rate);
+when BTCPay settles it (1 confirmation) the backend captures the order's payment → existing
+`payment.captured` chain (email, Sheets, "Paid"). Manual Capture in the admin stays the fallback.
+
+**Server:** BTCPay on LunaNode (`btcpay415636.lndyn.com`), store "Onyx Genetics" (USD), watch-only
+xpub (Sparrow, BIP84). API key: `cancreateinvoice` + `canviewinvoices` for this store only.
+On-chain only — no Lightning yet. API names verified against the live `/swagger/v1/swagger.json`.
+
+- `src/utils/btcpay-client.ts` — Greenfield client (create/get invoice, payment methods),
+  `BTCPay-Sig` HMAC check (timingSafeEqual). Invoice policy: MediumSpeed (1 conf),
+  `expirationMinutes: 60`, `paymentTolerance: 1` (%).
+- `src/utils/btcpay-invoice.ts` — eligibility (crypto/cash-app payment authorized + not captured,
+  `pending_difference > 0`; order-edit top-ups without a payment → `unsupported`, manual flow),
+  get-or-create (reuse New invoice with the same amount; keep detected/paid/late ones),
+  `syncInvoice` (re-reads the invoice, checks storeId + metadata.orderId, captures once,
+  per-order in-process lock against webhook + polling races). State in `order.metadata.btcpay`.
+- Paid after expiry (`Expired` + `PaidLate`/`PaidPartial`) → no auto-capture; status `paid_late`,
+  one admin feed notification (`channel: feed`, `template: admin-ui`), admin captures manually.
+- `GET|POST /store/orders/:id/btcpay-invoice` — public (order ULID, like core GET /store/orders/:id),
+  rate-limited per ip+order. GET also syncs → captures a settled invoice if the webhook was missed.
+  Response `{ enabled, state, invoice }`; `enabled: false` when BTCPay is off.
+- `POST /hooks/btcpay` (+ `preserveRawBody` in middlewares.ts) — events Processing / Settled /
+  Expired / Invalid → `syncInvoice`.
+- Env: `BTCPAY_ENABLED`, `BTCPAY_URL`, `BTCPAY_STORE_ID`, `BTCPAY_API_KEY`, `BTCPAY_WEBHOOK_SECRET`.
+
+**Tests:** `btcpay.unit.spec.ts` (31). Unit suite 152/152. Dev smoke: routes respond; invoice
+creation returns 502 until the BTCPay node finishes syncing (expected). Full E2E pending sync.
+**Next:** Stage 2 — storefront invoice block.
+
+**Emails (Stage 2):** with BTCPay on, `order-placed` (Crypto / Cash App) and `payment-notification`
+show a "Pay now →" block (`PayOnOrderPageBlock` in `emails/_shared.tsx`) linking to the token order
+page instead of the static address — the invoice (address, BTC amount, 60-min lock) is created
+when the customer opens it. The "send payment proof" request is hidden for these orders. BTCPay
+off → unchanged static instructions. `order-edit-confirmed` never rendered the address (its
+`PaymentInstructionsBlock` is unused) — untouched.

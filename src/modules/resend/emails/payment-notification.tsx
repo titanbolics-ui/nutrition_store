@@ -14,7 +14,8 @@ import {
   Hr,
 } from "@react-email/components"
 import * as React from "react"
-import { ViewOrderButton, ActivateAccountBlock } from "./_shared"
+import { ViewOrderButton, ActivateAccountBlock, PayOnOrderPageBlock } from "./_shared"
+import { isConfigured as isBtcpayEnabled } from "../../../utils/btcpay-client"
 
 type PaymentNotificationEmailProps = {
   order: {
@@ -37,14 +38,26 @@ function PaymentInstructionsBlock({
   providerId,
   amountFormatted,
   orderDisplayId,
+  orderViewToken,
 }: {
   providerId: string
   amountFormatted: string
   orderDisplayId: number
+  orderViewToken: string
 }) {
   const isCashApp = providerId.includes("cash-app")
   const isCrypto  = providerId.includes("crypto-manual")
   const isPaypal  = providerId.includes("paypal-manual")
+
+  if ((isCashApp || isCrypto) && isBtcpayEnabled()) {
+    return (
+      <PayOnOrderPageBlock
+        token={orderViewToken}
+        amount={amountFormatted}
+        method={isCashApp ? "cash-app" : "crypto"}
+      />
+    )
+  }
 
   if (isCashApp || isCrypto) {
     const steps = [
@@ -200,6 +213,7 @@ function PaymentNotificationEmailComponent({
                 providerId={providerId}
                 amountFormatted={formatter.format(amountDue)}
                 orderDisplayId={order.display_id}
+                orderViewToken={orderViewToken}
               />
             </Section>
 
